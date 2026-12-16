@@ -1,0 +1,1040 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/postgresql"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("SUPABASE_DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ======================================================
+// UTILISATEURS
+// ======================================================
+
+model User {
+  id                    String     @id @default(cuid())
+  nom                   String     @db.VarChar(100)
+  prenom                String     @db.VarChar(100)
+  email                 String     @unique
+  telephone             String?    @db.VarChar(30)
+  passwordHash          String     @db.VarChar(255)
+  role                  users_role
+  actif                 Boolean    @default(true)
+  doitChangerMotDePasse Boolean    @default(true)
+  derniereConnexion     DateTime?
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+
+  annonces                   Annonce[]
+  coursCrees                 Cours[]             @relation("CoursCreePar")
+  depenses                   Depense[]
+  distributions              Distribution[]      @relation("DistributionEffectueePar")
+  historiques                HistoriqueAction[]
+  incidentsCrees             Incident[]          @relation("IncidentCreePar")
+  incidentsSuivis            Incident[]          @relation("IncidentSuiviPar")
+  mouvementsStock            MouvementStock[]
+  notifications              Notification[]
+  presencesElevesMarquees    PresenceEleve[]
+  presencesPersonnelMarquees PresencePersonnel[] @relation("PresencePersonnelMarqueePar")
+  presencesPersonnel         PresencePersonnel[] @relation("PresencePersonnelUtilisateur")
+  professeur                 Professeur?
+  absencesExamensSignalees   AbsenceExamen[]     @relation("AbsenceExamenSignaleePar")
+  absencesExamensDecidees    AbsenceExamen[]     @relation("AbsenceExamenDecideePar")
+
+  remisesFournituresEffectuees RemiseFournitureClasse[] @relation("RemiseFournitureEffectueePar")
+  demandesFournituresCreees    DemandeFourniture[]      @relation("DemandeFournitureCreeePar")
+  demandesFournituresDecidees  DemandeFourniture[]      @relation("DemandeFournitureDecideePar")
+
+  @@index([role, actif])
+  @@index([nom, prenom])
+  @@map("users")
+}
+
+// ======================================================
+// ANNEES SCOLAIRES
+// ======================================================
+
+model AnneeScolaire {
+  id        String   @id @default(cuid())
+  libelle   String   @unique @db.VarChar(20)
+  dateDebut DateTime @db.Date
+  dateFin   DateTime @db.Date
+  active    Boolean  @default(false)
+  cloturee  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  annonces           Annonce[]
+  classes            Classe[]
+  depenses           Depense[]
+  distributions      Distribution[]
+  emploisDuTemps     EmploiDuTemps[]
+  enseignements      Enseignement[]
+  examens            Examen[]
+  incidents          Incident[]
+  inscriptions       Inscription[]
+  mouvementsStock    MouvementStock[]
+  presencesPersonnel PresencePersonnel[]
+  presencesCours     PresenceCours[]
+
+  kitsFournitures          KitFourniture[]
+  remisesFournituresClasse RemiseFournitureClasse[]
+  demandesFournitures      DemandeFourniture[]
+
+  @@index([active, cloturee])
+  @@map("annees_scolaires")
+}
+
+// ======================================================
+// HISTORIQUE
+// ======================================================
+
+model HistoriqueAction {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String   @db.VarChar(100)
+  entite    String   @db.VarChar(100)
+  entiteId  String?
+  details   String?  @db.Text
+  adresseIP String?  @db.VarChar(45)
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([entite, entiteId])
+  @@map("historique_actions")
+}
+
+// ======================================================
+// ELEVES
+// ======================================================
+
+model Eleve {
+  id               String    @id @default(cuid())
+  matricule        String    @unique @db.VarChar(50)
+  nom              String    @db.VarChar(100)
+  prenom           String    @db.VarChar(100)
+  sexe             Sexe
+  dateNaissance    DateTime? @db.Date
+  lieuNaissance    String?   @db.VarChar(150)
+  adresse          String?   @db.Text
+  nomParent        String?   @db.VarChar(200)
+  telephoneParent  String?   @db.VarChar(30)
+  actif            Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  ageRevolu        Int?
+  cantineTable     String?   @db.VarChar(100)
+  circuit          String?   @db.VarChar(150)
+  cycleScolaire    String?   @db.VarChar(100)
+  nomUsuel         String?   @db.VarChar(200)
+  professionTuteur String?   @db.VarChar(150)
+  quartier         String?   @db.VarChar(150)
+  telephoneParent2 String?   @db.VarChar(30)
+  trancheSADD      String?   @db.VarChar(100)
+
+  inscriptions Inscription[]
+
+  @@index([nom, prenom])
+  @@map("eleves")
+}
+
+// ======================================================
+// CLASSES
+// ======================================================
+
+model Classe {
+  id              String @id @default(cuid())
+  nom             String @db.VarChar(100)
+  niveau          String @db.VarChar(50)
+  capacite        Int?
+  anneeScolaireId String
+
+  professeurResponsableId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  anneeScolaire AnneeScolaire @relation(fields: [anneeScolaireId], references: [id])
+
+  enseignements Enseignement[]
+  inscriptions  Inscription[]
+
+  professeurResponsable Professeur? @relation("ProfesseurResponsableClasse", fields: [professeurResponsableId], references: [id])
+
+  kitsFournitures    KitFourniture[]
+  remisesFournitures RemiseFournitureClasse[]
+
+  @@unique([nom, anneeScolaireId])
+  @@index([niveau, anneeScolaireId])
+  @@index([anneeScolaireId], map: "classes_anneeScolaireId_idx")
+  @@index([professeurResponsableId])
+  @@map("classes")
+}
+
+// ======================================================
+// INSCRIPTIONS
+// ======================================================
+
+model Inscription {
+  id               String            @id @default(cuid())
+  eleveId          String
+  classeId         String
+  anneeScolaireId  String
+  dateInscription  DateTime          @default(now())
+  statut           StatutInscription @default(ACTIVE)
+  remarque         String?           @db.Text
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  donneesImportees Json?
+
+  distributions   Distribution[]
+  incidents       Incident[]
+  anneeScolaire   AnneeScolaire   @relation(fields: [anneeScolaireId], references: [id])
+  classe          Classe          @relation(fields: [classeId], references: [id])
+  eleve           Eleve           @relation(fields: [eleveId], references: [id])
+  notes           Note[]
+  presences       PresenceEleve[]
+  absencesExamens AbsenceExamen[]
+
+  demandesFournitures DemandeFourniture[]
+
+  @@unique([eleveId, anneeScolaireId])
+  @@index([classeId, statut])
+  @@index([anneeScolaireId, statut])
+  @@map("inscriptions")
+}
+
+// ======================================================
+// PROFESSEURS
+// ======================================================
+
+model Professeur {
+  id           String    @id @default(cuid())
+  userId       String    @unique
+  specialite   String?   @db.VarChar(150)
+  dateEmbauche DateTime? @db.Date
+  actif        Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  enseignements  Enseignement[]
+  presencesCours PresenceCours[]
+  user           User            @relation(fields: [userId], references: [id])
+
+  classesResponsables      Classe[]                 @relation("ProfesseurResponsableClasse")
+  remisesFournituresClasse RemiseFournitureClasse[]
+
+  @@map("professeurs")
+}
+
+// ======================================================
+// MATIERES
+// ======================================================
+
+model Matiere {
+  id          String   @id @default(cuid())
+  code        String?  @unique @db.VarChar(30)
+  nom         String   @unique @db.VarChar(100)
+  description String?  @db.Text
+  actif       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  enseignements Enseignement[]
+
+  @@map("matieres")
+}
+
+// ======================================================
+// ENSEIGNEMENTS
+// ======================================================
+
+model Enseignement {
+  id              String   @id @default(cuid())
+  professeurId    String
+  classeId        String
+  matiereId       String
+  anneeScolaireId String
+  volumeHoraire   Int?
+  actif           Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  cours          Cours[]
+  emploisDuTemps EmploiDuTemps[]
+  presencesCours PresenceCours[]
+  anneeScolaire  AnneeScolaire   @relation(fields: [anneeScolaireId], references: [id])
+  classe         Classe          @relation(fields: [classeId], references: [id])
+  matiere        Matiere         @relation(fields: [matiereId], references: [id])
+  professeur     Professeur      @relation(fields: [professeurId], references: [id])
+  evaluations    Evaluation[]
+
+  @@unique([professeurId, classeId, matiereId, anneeScolaireId])
+  @@index([classeId, anneeScolaireId])
+  @@index([professeurId, anneeScolaireId])
+  @@index([anneeScolaireId], map: "enseignements_anneeScolaireId_idx")
+  @@index([matiereId], map: "enseignements_matiereId_idx")
+  @@map("enseignements")
+}
+
+// ======================================================
+// EMPLOI DU TEMPS
+// ======================================================
+
+model EmploiDuTemps {
+  id              String            @id @default(cuid())
+  enseignementId  String?
+  anneeScolaireId String
+  jour            JourSemaine
+  heureDebut      String?           @db.VarChar(5)
+  heureFin        String?           @db.VarChar(5)
+  salle           String?           @db.VarChar(50)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  description     String?           @db.Text
+  titre           String?           @db.VarChar(200)
+  touteLaJournee  Boolean           @default(false)
+  type            TypeEmploiDuTemps @default(COURS)
+
+  anneeScolaire  AnneeScolaire   @relation(fields: [anneeScolaireId], references: [id])
+  enseignement   Enseignement?   @relation(fields: [enseignementId], references: [id])
+  presencesCours PresenceCours[]
+
+  @@index([anneeScolaireId, jour])
+  @@index([enseignementId, jour])
+  @@index([anneeScolaireId, type])
+  @@map("emplois_du_temps")
+}
+
+// ======================================================
+// COURS
+// ======================================================
+
+model Cours {
+  id             String   @id @default(cuid())
+  enseignementId String
+  dateCours      DateTime
+  titre          String?  @db.VarChar(200)
+  contenu        String?  @db.Text
+  remarque       String?  @db.Text
+  creeParId      String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  creePar      User?           @relation("CoursCreePar", fields: [creeParId], references: [id])
+  enseignement Enseignement    @relation(fields: [enseignementId], references: [id])
+  presences    PresenceEleve[]
+
+  @@index([enseignementId, dateCours])
+  @@index([creeParId], map: "cours_creeParId_idx")
+  @@map("cours")
+}
+
+// ======================================================
+// EXAMENS
+// ======================================================
+
+model Examen {
+  id              String    @id @default(cuid())
+  anneeScolaireId String
+  nom             String    @db.VarChar(100)
+  ordre           Int
+  coefficient     Decimal   @db.Decimal(5, 2)
+  dateDebut       DateTime? @db.Date
+  dateFin         DateTime? @db.Date
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  evaluations   Evaluation[]
+  anneeScolaire AnneeScolaire @relation(fields: [anneeScolaireId], references: [id])
+
+  @@unique([anneeScolaireId, ordre])
+  @@index([anneeScolaireId])
+  @@map("examens")
+}
+
+// ======================================================
+// EVALUATIONS
+// ======================================================
+
+model Evaluation {
+  id                 String         @id @default(cuid())
+  examenId           String
+  enseignementId     String
+  type               TypeEvaluation @default(EXAMEN)
+  coefficientMatiere Decimal        @default(1.00) @db.Decimal(5, 2)
+  noteMaximale       Decimal        @default(20.00) @db.Decimal(5, 2)
+  dateEvaluation     DateTime?      @db.Date
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  enseignement Enseignement    @relation(fields: [enseignementId], references: [id])
+  examen       Examen          @relation(fields: [examenId], references: [id])
+  notes        Note[]
+  absences     AbsenceExamen[]
+
+  @@unique([examenId, enseignementId])
+  @@index([examenId])
+  @@index([enseignementId], map: "evaluations_enseignementId_idx")
+  @@map("evaluations")
+}
+
+// ======================================================
+// NOTES
+// ======================================================
+
+model Note {
+  id            String   @id @default(cuid())
+  evaluationId  String
+  inscriptionId String
+  valeur        Decimal  @db.Decimal(5, 2)
+  remarque      String?  @db.Text
+  dateSaisie    DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  evaluation  Evaluation  @relation(fields: [evaluationId], references: [id])
+  inscription Inscription @relation(fields: [inscriptionId], references: [id])
+
+  @@unique([evaluationId, inscriptionId])
+  @@index([inscriptionId])
+  @@map("notes")
+}
+
+// ======================================================
+// ABSENCES AUX EXAMENS
+// ======================================================
+
+model AbsenceExamen {
+  id                  String                @id @default(cuid())
+  evaluationId        String
+  inscriptionId       String
+  signaleParId        String
+  motif               String                @db.Text
+  decision            DecisionAbsenceExamen @default(EN_ATTENTE)
+  commentaireDecision String?               @db.Text
+  decideParId         String?
+  decideLe            DateTime?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  evaluation  Evaluation  @relation(fields: [evaluationId], references: [id])
+  inscription Inscription @relation(fields: [inscriptionId], references: [id])
+  signalePar  User        @relation("AbsenceExamenSignaleePar", fields: [signaleParId], references: [id])
+  decidePar   User?       @relation("AbsenceExamenDecideePar", fields: [decideParId], references: [id])
+
+  @@unique([evaluationId, inscriptionId])
+  @@index([inscriptionId])
+  @@index([decision])
+  @@index([signaleParId])
+  @@map("absences_examens")
+}
+
+// ======================================================
+// PRESENCES DES ELEVES
+// ======================================================
+
+model PresenceEleve {
+  id            String         @id @default(cuid())
+  inscriptionId String
+  coursId       String?
+  datePresence  DateTime       @db.Date
+  statut        StatutPresence
+  heureArrivee  DateTime?
+  justification String?        @db.Text
+  marqueParId   String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  cours       Cours?      @relation(fields: [coursId], references: [id])
+  inscription Inscription @relation(fields: [inscriptionId], references: [id])
+  marquePar   User?       @relation(fields: [marqueParId], references: [id])
+
+  @@index([inscriptionId, datePresence])
+  @@index([coursId])
+  @@index([marqueParId], map: "presences_eleves_marqueParId_idx")
+  @@map("presences_eleves")
+}
+
+// ======================================================
+// PRESENCES DU PERSONNEL
+// ======================================================
+
+model PresencePersonnel {
+  id              String         @id @default(cuid())
+  userId          String
+  anneeScolaireId String
+  datePresence    DateTime       @db.Date
+  statut          StatutPresence
+  heureArrivee    DateTime?
+  heureDepart     DateTime?
+  remarque        String?        @db.Text
+  marqueeParId    String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  latitude              Float?
+  longitude             Float?
+  precisionLocalisation Float?
+  latitudeDepart        Float?
+  longitudeDepart       Float?
+  precisionDepart       Float?
+
+  anneeScolaire AnneeScolaire @relation(fields: [anneeScolaireId], references: [id])
+  marqueePar    User?         @relation("PresencePersonnelMarqueePar", fields: [marqueeParId], references: [id])
+  user          User          @relation("PresencePersonnelUtilisateur", fields: [userId], references: [id])
+
+  @@index([userId, anneeScolaireId, datePresence])
+  @@index([anneeScolaireId, datePresence])
+  @@index([marqueeParId], map: "presences_personnel_marqueeParId_idx")
+  @@map("presences_personnel")
+}
+
+// ======================================================
+// FOURNITURES : CATALOGUE
+// ======================================================
+
+model Fourniture {
+  id                 String   @id @default(cuid())
+  code               String?  @unique @db.VarChar(50)
+  nom                String   @db.VarChar(150)
+  categorie          String?  @db.VarChar(100)
+  unite              String   @default("unite") @db.VarChar(30)
+  description        String?  @db.Text
+  prixUnitaireActuel Decimal  @db.Decimal(12, 2)
+  stockMinimum       Decimal  @default(0.00) @db.Decimal(12, 2)
+  actif              Boolean  @default(true)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  depenses           Depense[]
+  lignesDistribution LigneDistribution[]
+  mouvements         MouvementStock[]
+
+  lignesKitFourniture     LigneKitFourniture[]
+  lignesRemiseClasse      LigneRemiseClasse[]
+  lignesDemandeFourniture LigneDemandeFourniture[]
+
+  @@index([nom])
+  @@index([categorie, actif])
+  @@map("fournitures")
+}
+
+// ======================================================
+// FOURNITURES : MOUVEMENTS DE STOCK
+// ======================================================
+
+model MouvementStock {
+  id              String             @id @default(cuid())
+  fournitureId    String
+  anneeScolaireId String
+  userId          String
+  type            TypeMouvementStock
+  quantite        Decimal            @db.Decimal(12, 2)
+  prixUnitaire    Decimal            @db.Decimal(12, 2)
+  dateMouvement   DateTime           @default(now())
+  reference       String?            @db.VarChar(100)
+  commentaire     String?            @db.Text
+  createdAt       DateTime           @default(now())
+
+  origine  OrigineEntreeStock?
+  donateur String?             @db.VarChar(150)
+
+  depenseId String? @unique
+
+  anneeScolaire AnneeScolaire @relation(fields: [anneeScolaireId], references: [id])
+  fourniture    Fourniture    @relation(fields: [fournitureId], references: [id])
+  user          User          @relation(fields: [userId], references: [id])
+  depense       Depense?      @relation(fields: [depenseId], references: [id], onDelete: SetNull)
+
+  @@index([fournitureId, dateMouvement])
+  @@index([anneeScolaireId, type])
+  @@index([userId], map: "mouvements_stock_userId_idx")
+  @@map("mouvements_stock")
+}
+
+// ======================================================
+// FOURNITURES : KITS PAR CLASSE
+// ======================================================
+
+model KitFourniture {
+  id              String            @id @default(cuid())
+  anneeScolaireId String
+  classeId        String
+  nom             String            @db.VarChar(150)
+  type            TypeKitFourniture @default(INDIVIDUEL)
+  actif           Boolean           @default(true)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  anneeScolaire AnneeScolaire            @relation(fields: [anneeScolaireId], references: [id])
+  classe        Classe                   @relation(fields: [classeId], references: [id])
+  lignes        LigneKitFourniture[]
+  remises       RemiseFournitureClasse[]
+
+  @@unique([anneeScolaireId, classeId, nom])
+  @@index([classeId, actif])
+  @@map("kits_fournitures")
+}
+
+model LigneKitFourniture {
+  id                String   @id @default(cuid())
+  kitFournitureId   String
+  fournitureId      String
+  quantite          Decimal  @db.Decimal(12, 2)
+  prixUnitairePrevu Decimal  @db.Decimal(12, 2)
+  createdAt         DateTime @default(now())
+
+  kitFourniture KitFourniture @relation(fields: [kitFournitureId], references: [id])
+  fourniture    Fourniture    @relation(fields: [fournitureId], references: [id])
+
+  @@unique([kitFournitureId, fournitureId])
+  @@index([fournitureId])
+  @@map("lignes_kit_fourniture")
+}
+
+// ======================================================
+// FOURNITURES : REMISES AU PROFESSEUR RESPONSABLE
+// ======================================================
+
+model RemiseFournitureClasse {
+  id              String   @id @default(cuid())
+  anneeScolaireId String
+  classeId        String
+  professeurId    String
+  effectueParId   String
+  kitFournitureId String?
+  dateRemise      DateTime @default(now())
+  commentaire     String?  @db.Text
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  anneeScolaire AnneeScolaire  @relation(fields: [anneeScolaireId], references: [id])
+  classe        Classe         @relation(fields: [classeId], references: [id])
+  professeur    Professeur     @relation(fields: [professeurId], references: [id])
+  effectuePar   User           @relation("RemiseFournitureEffectueePar", fields: [effectueParId], references: [id])
+  kitFourniture KitFourniture? @relation(fields: [kitFournitureId], references: [id])
+
+  lignes LigneRemiseClasse[]
+
+  @@index([anneeScolaireId, dateRemise])
+  @@index([classeId, dateRemise])
+  @@index([professeurId])
+  @@index([effectueParId])
+  @@map("remises_fournitures_classe")
+}
+
+model LigneRemiseClasse {
+  id                 String   @id @default(cuid())
+  remiseFournitureId String
+  fournitureId       String
+  quantite           Decimal  @db.Decimal(12, 2)
+  prixUnitaire       Decimal  @db.Decimal(12, 2)
+  createdAt          DateTime @default(now())
+
+  remiseFourniture RemiseFournitureClasse @relation(fields: [remiseFournitureId], references: [id])
+  fourniture       Fourniture             @relation(fields: [fournitureId], references: [id])
+
+  @@unique([remiseFournitureId, fournitureId])
+  @@index([fournitureId])
+  @@map("lignes_remise_classe")
+}
+
+// ======================================================
+// FOURNITURES : DISTRIBUTIONS INDIVIDUELLES
+// ======================================================
+
+model Distribution {
+  id                  String              @id @default(cuid())
+  anneeScolaireId     String
+  inscriptionId       String
+  effectueParId       String
+  type                TypeDistribution    @default(INDIVIDUELLE)
+  origine             OrigineDistribution @default(KIT_INITIAL)
+  demandeFournitureId String?
+  dateDistribution    DateTime            @default(now())
+  commentaire         String?             @db.Text
+  createdAt           DateTime            @default(now())
+
+  anneeScolaire     AnneeScolaire      @relation(fields: [anneeScolaireId], references: [id])
+  effectuePar       User               @relation("DistributionEffectueePar", fields: [effectueParId], references: [id])
+  inscription       Inscription        @relation(fields: [inscriptionId], references: [id])
+  demandeFourniture DemandeFourniture? @relation(fields: [demandeFournitureId], references: [id], onDelete: SetNull)
+
+  lignes LigneDistribution[]
+
+  @@index([anneeScolaireId, dateDistribution])
+  @@index([inscriptionId])
+  @@index([effectueParId], map: "distributions_effectueParId_idx")
+  @@index([demandeFournitureId])
+  @@index([origine])
+  @@map("distributions")
+}
+
+model LigneDistribution {
+  id             String   @id @default(cuid())
+  distributionId String
+  fournitureId   String
+  quantite       Decimal  @db.Decimal(12, 2)
+  prixUnitaire   Decimal  @db.Decimal(12, 2)
+  createdAt      DateTime @default(now())
+
+  distribution Distribution @relation(fields: [distributionId], references: [id])
+  fourniture   Fourniture   @relation(fields: [fournitureId], references: [id])
+
+  @@unique([distributionId, fournitureId])
+  @@index([fournitureId])
+  @@map("lignes_distribution")
+}
+
+// ======================================================
+// FOURNITURES : DEMANDES SUPPLEMENTAIRES
+// ======================================================
+
+model DemandeFourniture {
+  id              String  @id @default(cuid())
+  anneeScolaireId String
+  inscriptionId   String
+  creeParId       String
+  decideParId     String?
+
+  motif            String                  @db.Text
+  statut           StatutDemandeFourniture @default(EN_ATTENTE)
+  dateDemande      DateTime                @default(now())
+  dateDecision     DateTime?
+  dateDistribution DateTime?
+  commentaire      String?                 @db.Text
+  motifRefus       String?                 @db.Text
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  anneeScolaire AnneeScolaire @relation(fields: [anneeScolaireId], references: [id])
+  inscription   Inscription   @relation(fields: [inscriptionId], references: [id])
+
+  creePar   User  @relation("DemandeFournitureCreeePar", fields: [creeParId], references: [id])
+  decidePar User? @relation("DemandeFournitureDecideePar", fields: [decideParId], references: [id])
+
+  lignes        LigneDemandeFourniture[]
+  distributions Distribution[]
+
+  @@index([anneeScolaireId, statut, dateDemande])
+  @@index([inscriptionId, statut])
+  @@index([creeParId])
+  @@index([decideParId])
+  @@map("demandes_fournitures")
+}
+
+model LigneDemandeFourniture {
+  id                  String   @id @default(cuid())
+  demandeFournitureId String
+  fournitureId        String
+  quantite            Decimal  @db.Decimal(12, 2)
+  quantiteApprouvee   Decimal? @db.Decimal(12, 2)
+  createdAt           DateTime @default(now())
+
+  demandeFourniture DemandeFourniture @relation(fields: [demandeFournitureId], references: [id])
+  fourniture        Fourniture        @relation(fields: [fournitureId], references: [id])
+
+  @@unique([demandeFournitureId, fournitureId])
+  @@index([fournitureId])
+  @@map("lignes_demande_fourniture")
+}
+
+// ======================================================
+// DEPENSES
+// ======================================================
+
+model Depense {
+  id              String      @id @default(cuid())
+  anneeScolaireId String
+  userId          String
+  fournitureId    String?
+  libelle         String      @db.VarChar(200)
+  type            TypeDepense @default(AUTRE)
+  quantite        Decimal?    @db.Decimal(12, 2)
+  montant         Decimal     @db.Decimal(12, 2)
+  dateDepense     DateTime    @default(now())
+  fournisseur     String?     @db.VarChar(150)
+  reference       String?     @db.VarChar(100)
+  justificatif    String?     @db.VarChar(500)
+  commentaire     String?     @db.Text
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  anneeScolaire AnneeScolaire @relation(fields: [anneeScolaireId], references: [id])
+  fourniture    Fourniture?   @relation(fields: [fournitureId], references: [id])
+  user          User          @relation(fields: [userId], references: [id])
+
+  mouvementStock MouvementStock?
+
+  @@index([anneeScolaireId, dateDepense])
+  @@index([type])
+  @@index([fournitureId], map: "depenses_fournitureId_idx")
+  @@index([userId], map: "depenses_userId_idx")
+  @@map("depenses")
+}
+
+// ======================================================
+// ANNONCES
+// ======================================================
+
+model Annonce {
+  id              String        @id @default(cuid())
+  anneeScolaireId String?
+  auteurId        String
+  titre           String        @db.VarChar(200)
+  contenu         String        @db.Text
+  statut          StatutAnnonce @default(BROUILLON)
+  publieeLe       DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  anneeScolaire AnneeScolaire? @relation(fields: [anneeScolaireId], references: [id])
+  auteur        User           @relation(fields: [auteurId], references: [id])
+
+  @@index([statut, publieeLe])
+  @@index([anneeScolaireId], map: "annonces_anneeScolaireId_idx")
+  @@index([auteurId], map: "annonces_auteurId_idx")
+  @@map("annonces")
+}
+
+// ======================================================
+// NOTIFICATIONS
+// ======================================================
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  titre     String    @db.VarChar(200)
+  message   String    @db.Text
+  lue       Boolean   @default(false)
+  lueLe     DateTime?
+  lien      String?   @db.VarChar(500)
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, lue, createdAt])
+  @@map("notifications")
+}
+
+// ======================================================
+// INCIDENTS
+// ======================================================
+
+model Incident {
+  id              String          @id @default(cuid())
+  anneeScolaireId String
+  inscriptionId   String?
+  creeParId       String
+  suiviParId      String?
+  titre           String          @db.VarChar(200)
+  description     String          @db.Text
+  type            TypeIncident    @default(AUTRE)
+  gravite         GraviteIncident @default(FAIBLE)
+  statut          StatutIncident  @default(OUVERT)
+  dateIncident    DateTime        @default(now())
+  resolution      String?         @db.Text
+  resoluLe        DateTime?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  anneeScolaire AnneeScolaire @relation(fields: [anneeScolaireId], references: [id])
+  creePar       User          @relation("IncidentCreePar", fields: [creeParId], references: [id])
+  inscription   Inscription?  @relation(fields: [inscriptionId], references: [id])
+  suiviPar      User?         @relation("IncidentSuiviPar", fields: [suiviParId], references: [id])
+
+  @@index([anneeScolaireId, statut])
+  @@index([inscriptionId])
+  @@index([dateIncident])
+  @@index([creeParId], map: "incidents_creeParId_idx")
+  @@index([suiviParId], map: "incidents_suiviParId_idx")
+  @@map("incidents")
+}
+
+// ======================================================
+// PRESENCES AUX COURS
+// ======================================================
+
+model PresenceCours {
+  id              String              @id @default(cuid())
+  professeurId    String
+  enseignementId  String
+  emploiDuTempsId String?
+  anneeScolaireId String
+  dateCours       DateTime            @db.Date
+  heureDebut      DateTime
+  heureFin        DateTime?
+  statut          StatutPresenceCours @default(EN_COURS)
+  latitudeDebut   Float?
+  longitudeDebut  Float?
+  precisionDebut  Float?
+  latitudeFin     Float?
+  longitudeFin    Float?
+  precisionFin    Float?
+  remarque        String?             @db.Text
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  professeur    Professeur     @relation(fields: [professeurId], references: [id])
+  enseignement  Enseignement   @relation(fields: [enseignementId], references: [id])
+  emploiDuTemps EmploiDuTemps? @relation(fields: [emploiDuTempsId], references: [id])
+  anneeScolaire AnneeScolaire  @relation(fields: [anneeScolaireId], references: [id])
+
+  @@index([professeurId, dateCours])
+  @@index([enseignementId, dateCours])
+  @@index([emploiDuTempsId, dateCours])
+  @@index([anneeScolaireId, dateCours])
+  @@index([statut])
+  @@map("presences_cours")
+}
+
+// ======================================================
+// ENUMERATIONS
+// ======================================================
+
+enum TypeEmploiDuTemps {
+  COURS
+  REUNION
+  CONFERENCE
+  REPOS
+  IMPREVU
+  AUTRE
+}
+
+enum StatutPresenceCours {
+  EN_COURS
+  TERMINE
+  ANNULE
+}
+
+enum Sexe {
+  MASCULIN
+  FEMININ
+  AUTRE
+}
+
+enum StatutInscription {
+  ACTIVE
+  ANNULEE
+  TERMINEE
+}
+
+enum StatutPresence {
+  PRESENT
+  ABSENT
+  RETARD
+  JUSTIFIE
+}
+
+enum JourSemaine {
+  LUNDI
+  MARDI
+  MERCREDI
+  JEUDI
+  VENDREDI
+  SAMEDI
+  DIMANCHE
+}
+
+enum TypeEvaluation {
+  DEVOIR
+  INTERROGATION
+  EXAMEN
+  RATTRAPAGE
+}
+
+enum TypeMouvementStock {
+  ENTREE
+  SORTIE
+  AJUSTEMENT
+  RETOUR
+}
+
+enum TypeDistribution {
+  INDIVIDUELLE
+  COLLECTIVE
+  AUTRE
+}
+
+enum TypeDepense {
+  FOURNITURE
+  MATERIEL
+  ENTRETIEN
+  TRANSPORT
+  SALAIRE
+  AUTRE
+}
+
+enum TypeKitFourniture {
+  INDIVIDUEL
+  COLLECTIF
+}
+
+enum StatutDemandeFourniture {
+  EN_ATTENTE
+  APPROUVEE
+  REFUSEE
+  DISTRIBUEE
+  ANNULEE
+}
+
+enum OrigineDistribution {
+  KIT_INITIAL
+  SUPPLEMENTAIRE
+  AUTRE
+}
+
+enum OrigineEntreeStock {
+  ACHAT
+  DON
+  STOCK_INITIAL
+  AUTRE
+}
+
+enum StatutIncident {
+  OUVERT
+  EN_COURS
+  RESOLU
+  CLOTURE
+}
+
+enum GraviteIncident {
+  FAIBLE
+  MOYENNE
+  ELEVEE
+  CRITIQUE
+}
+
+enum TypeIncident {
+  ABSENCE
+  RETARD
+  DISCIPLINE
+  SECURITE
+  MATERIEL
+  AUTRE
+}
+
+enum StatutAnnonce {
+  BROUILLON
+  PUBLIEE
+  ARCHIVEE
+}
+
+enum DecisionAbsenceExamen {
+  EN_ATTENTE
+  JUSTIFIEE
+  NON_JUSTIFIEE
+  NON_CLASSE
+}
+
+enum users_role {
+  ADMIN
+  PROVISEUR
+  SURVEILLANT
+  PROFESSEUR
+}

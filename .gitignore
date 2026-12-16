@@ -39,3 +39,35 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/app/generated/prisma
+
+# Secrets et variables d'environnement
+.env
+.env.*
+!.env.example
+
+# Certificats SSL locaux
+/certs/
+
+# Clients Prisma générés automatiquement
+/generated/
+
+# Sauvegardes locales
+/backup-correction-next16/
+/prisma_backup_20261125/
+/prisma_backup_final_20261125/
+
+# Fichiers de diagnostic locaux
+/schema_complet.txt
+
+# Anciennes migrations MySQL et sauvegardes Prisma
+/prisma/migrations/
+/prisma/migrations_ancien/
+/prisma/baseline_preview/
+/prisma/schema.prisma
+/prisma/schema.mysql.backup.prisma
+/prisma/schema.prisma.bak
+/prisma/*.sql
+
+/scripts/*.backup-*
